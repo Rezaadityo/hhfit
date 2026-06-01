@@ -41,6 +41,7 @@ if (isset($_SESSION['pesan'])) { $pesan = $_SESSION['pesan']; unset($_SESSION['p
 <html lang="id">
 <head>
   <meta charset="UTF-8"/>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>HH-FIT | Fitness Center Terbaik</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
@@ -360,8 +361,7 @@ if (isset($_SESSION['pesan'])) { $pesan = $_SESSION['pesan']; unset($_SESSION['p
 <footer class="hhfit-footer py-4">
   <div class="container d-flex align-items-center justify-content-between flex-wrap gap-3">
     <div class="d-flex align-items-center gap-2">
-      <div class="brand-icon-sm"><i class="bi bi-lightning-charge-fill" style="font-size:.7rem;"></i></div>
-      <span class="brand-name-sm">HH-FIT</span>
+      <img src="../assets/img/logo-hhfit.png" alt="HH-FIT" class="logo-img-sm" onerror="this.style.display='none'">
     </div>
     <p class="footer-copy">© 2025 HH-FIT Fitness Center. All rights reserved.</p>
     <div class="d-flex gap-3">
@@ -371,6 +371,7 @@ if (isset($_SESSION['pesan'])) { $pesan = $_SESSION['pesan']; unset($_SESSION['p
 </footer>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/hhfit.js"></script>
 <script>
 // Scroll progress bar
 window.addEventListener('scroll', () => {

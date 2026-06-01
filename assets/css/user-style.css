@@ -703,3 +703,72 @@
     .section-title { font-size: 1.7rem; }
     .btn-gold, .btn-outline-gold { font-size: 0.8rem; padding: 0.4rem 0.9rem; }
   }
+/* ── LOGO IMAGE OVERRIDE v4.0 ──────────────────────────── */
+.logo-img {
+  height: 38px;
+  width: auto;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 8px rgba(201,168,76,0.3));
+}
+.logo-img-sm { height: 28px; width: auto; object-fit: contain; }
+.logo-img-admin { height: 34px; width: auto; object-fit: contain; }
+.logo-img-auth { height: 60px; width: auto; object-fit: contain; margin-bottom: .5rem; }
+
+/* ── TOAST NOTIFICATIONS ────────────────────────────────── */
+.toast-hhfit {
+  position: fixed; top: 80px; right: 20px; z-index: 9999;
+  min-width: 300px; max-width: 380px;
+  border-radius: 12px; padding: 14px 18px;
+  font-size: .88rem; animation: toastSlideIn .35s ease;
+  display: flex; align-items: flex-start; gap: .6rem;
+  box-shadow: 0 8px 32px rgba(0,0,0,.4);
+}
+.toast-hhfit .toast-close {
+  margin-left: auto; background: none; border: none;
+  color: inherit; cursor: pointer; font-size: 1.1rem; flex-shrink: 0;
+  opacity: .7; padding: 0; line-height: 1;
+}
+.toast-hhfit .toast-close:hover { opacity: 1; }
+.toast-success { background: #0f2415; border: 1px solid rgba(129,199,132,.4); color: #81c784; }
+.toast-error   { background: #1a0808; border: 1px solid rgba(229,115,115,.4); color: #e57373; }
+.toast-warning { background: #1a1400; border: 1px solid rgba(255,193,7,.4);   color: #ffc107; }
+.toast-info    { background: #001a2a; border: 1px solid rgba(100,181,246,.4); color: #64b5f6; }
+@keyframes toastSlideIn {
+  from { transform: translateX(120%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+/* ── LOADING OVERLAY ────────────────────────────────────── */
+.loading-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.6);
+  z-index: 9998; display: flex; align-items: center;
+  justify-content: center; backdrop-filter: blur(4px);
+}
+.loading-spinner {
+  width: 56px; height: 56px; border: 4px solid rgba(201,168,76,.2);
+  border-top-color: #C9A84C; border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── ALERT BOXES ─────────────────────────────────────────── */
+.alert-hhfit-danger  { background: rgba(229,115,115,.1); border: 1px solid rgba(229,115,115,.3); color: #e57373; border-radius: 10px; }
+.alert-hhfit-success { background: rgba(129,199,132,.1); border: 1px solid rgba(129,199,132,.3); color: #81c784; border-radius: 10px; }
+.alert-hhfit-warning { background: rgba(255,193,7,.1);   border: 1px solid rgba(255,193,7,.3);   color: #ffc107; border-radius: 10px; }
+
+/* ── QRIS BOX ────────────────────────────────────────────── */
+.qris-payment-box {
+  background: #fff; border-radius: 16px;
+  padding: 1.2rem; text-align: center;
+  box-shadow: 0 4px 20px rgba(0,0,0,.15);
+  border: 2px solid rgba(201,168,76,.3);
+}
+.qris-payment-box img {
+  width: 220px; height: 220px; object-fit: contain;
+  border-radius: 8px; display: block; margin: 0 auto .75rem;
+}
+.qris-merchant-name {
+  font-size: .82rem; font-weight: 700; color: #374151;
+  text-transform: uppercase; letter-spacing: .5px;
+}

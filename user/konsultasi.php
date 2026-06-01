@@ -29,7 +29,8 @@ if (isset($_SESSION['pesan'])) { $pesan=$_SESSION['pesan']; unset($_SESSION['pes
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Konsultasi — HH-FIT</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet"/>
@@ -51,8 +52,7 @@ if (isset($_SESSION['pesan'])) { $pesan=$_SESSION['pesan']; unset($_SESSION['pes
 <body>
 <nav class="hhfit-navbar fixed-top px-4 d-flex align-items-center justify-content-between">
   <a href="index.php" class="navbar-brand d-flex align-items-center gap-2 text-decoration-none">
-    <div class="brand-icon"><i class="bi bi-lightning-charge-fill"></i></div>
-    <div><span class="brand-name">HH-FIT</span><span class="brand-sub d-block">FITNESS CENTER</span></div>
+    <img src="../assets/img/logo-hhfit.png" alt="HH-FIT" class="logo-img" onerror="this.style.display='none'">
   </a>
   <div class="d-flex gap-2">
     <a href="booking.php" class="btn btn-outline-gold btn-sm">Booking Kelas</a>
@@ -145,6 +145,7 @@ if (isset($_SESSION['pesan'])) { $pesan=$_SESSION['pesan']; unset($_SESSION['pes
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/hhfit.js"></script>
 <?php ob_end_flush(); ?>
 </body>
 </html>

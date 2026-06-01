@@ -1,96 +1,88 @@
 <?php
 /**
- * checkout.php — Halaman Checkout
- * Menyimpan transaksi ke DB, update stok, kosongkan cart.
+ * checkout.php v4.0
+ * FIX: QRIS-only payment, proper error handling, blank page fix
  */
 ob_start();
 session_start();
-if (!isset($_SESSION['user_id'])) { header("Location: ../auth/user/login.php"); exit; }
+if (!isset($_SESSION['user_id'])) {
+    ob_end_clean();
+    header("Location: ../auth/user/login.php");
+    exit;
+}
 require_once '../config/database.php';
 require_once '../config/helpers.php';
 
 $id_user   = (int)$_SESSION['user_id'];
-$id_member = (int)($_SESSION['id_member'] ?? 0);
+$id_member = get_or_create_member($koneksi, $id_user);
 $userName  = $_SESSION['user_name'];
 
 if (!$id_member) {
-    $r = $koneksi->query("SELECT id_member FROM member WHERE id_user=$id_user LIMIT 1")->fetch_assoc();
-    if ($r) { $_SESSION['id_member'] = $r['id_member']; $id_member = $r['id_member']; }
+    ob_end_clean();
+    header("Location: ../auth/user/logout.php");
+    exit;
 }
+$_SESSION['id_member'] = $id_member;
 
 if (!isset($_SESSION['cart']) || empty($_SESSION['cart'])) {
-    header("Location: keranjang.php"); exit;
+    $_SESSION['pesan'] = "error|Keranjang belanja kosong.";
+    ob_end_clean();
+    header("Location: produk.php");
+    exit;
 }
 
 $cart      = $_SESSION['cart'];
 $subtotal  = array_sum(array_map(fn($i) => $i['harga'] * $i['qty'], $cart));
 $total_item= array_sum(array_column($cart, 'qty'));
-
-$error = '';
+$error     = '';
 
 // ── Proses Checkout ──────────────────────────────────────────
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'checkout') {
-    $metode  = $_POST['metode_bayar'] ?? '';
+    $metode  = 'QRIS'; // Default QRIS
     $catatan = trim($_POST['catatan'] ?? '');
-    $allowed_metode = ['Transfer Bank','QRIS','Cash'];
 
-    if (!in_array($metode, $allowed_metode)) {
-        $error = 'Pilih metode pembayaran terlebih dahulu.';
-    } else {
-        // Validasi ulang stok produk
-        $stok_ok = true;
-        foreach ($cart as $id_p => $item) {
-            $row = $koneksi->query("SELECT stok FROM produk WHERE id=$id_p AND status_produk='aktif'")->fetch_assoc();
-            if (!$row || $row['stok'] < $item['qty']) {
-                $error = "Stok produk \"{$item['nama']}\" tidak mencukupi. Silakan update keranjang.";
-                $stok_ok = false;
-                break;
-            }
+    // Validasi stok real-time
+    $stok_ok = true;
+    foreach ($cart as $id_p => $item) {
+        $row = $koneksi->query("SELECT stok FROM produk WHERE id=$id_p AND status_produk='aktif'")->fetch_assoc();
+        if (!$row || (int)$row['stok'] < (int)$item['qty']) {
+            $error   = "Stok produk <strong>{$item['nama']}</strong> tidak mencukupi. Silakan update keranjang.";
+            $stok_ok = false;
+            break;
         }
+    }
 
-        if ($stok_ok) {
-            $koneksi->begin_transaction();
-            try {
-                // Generate kode unik transaksi
-                $kode = 'HHF-' . strtoupper(substr(md5(uniqid()), 0, 8));
+    if ($stok_ok) {
+        $koneksi->begin_transaction();
+        try {
+            $kode = 'HHF-' . strtoupper(substr(md5(uniqid(rand(), true)), 0, 8));
 
-                // Insert header transaksi
-                $ins = $koneksi->prepare("
-                    INSERT INTO transaksi (id_member, kode_transaksi, total_harga, metode_bayar, status, catatan)
-                    VALUES (?, ?, ?, ?, 'pending', ?)
-                ");
-                $ins->bind_param("isdss", $id_member, $kode, $subtotal, $metode, $catatan);
-                $ins->execute();
-                $id_transaksi = $koneksi->insert_id;
-                $ins->close();
+            $ins = $koneksi->prepare("INSERT INTO transaksi (id_member, kode_transaksi, total_harga, metode_bayar, status, catatan) VALUES (?,?,?,?,  'pending',?)");
+            $ins->bind_param("isdss", $id_member, $kode, $subtotal, $metode, $catatan);
+            $ins->execute();
+            $id_transaksi = (int)$koneksi->insert_id;
+            $ins->close();
 
-                // Insert detail transaksi & kurangi stok
-                foreach ($cart as $id_p => $item) {
-                    $sub = $item['harga'] * $item['qty'];
-                    $det = $koneksi->prepare("
-                        INSERT INTO detail_transaksi (id_transaksi, id_produk, nama_produk, harga_satuan, qty, subtotal)
-                        VALUES (?, ?, ?, ?, ?, ?)
-                    ");
-                    $det->bind_param("iisdid", $id_transaksi, $id_p, $item['nama'], $item['harga'], $item['qty'], $sub);
-                    $det->execute();
-                    $det->close();
-
-                    // Kurangi stok
-                    $koneksi->query("UPDATE produk SET stok = stok - {$item['qty']} WHERE id = $id_p AND stok >= {$item['qty']}");
-                }
-
-                $koneksi->commit();
-                $_SESSION['cart'] = [];
-                $_SESSION['last_transaksi'] = $id_transaksi;
-                $_SESSION['pesan'] = "success|Pesanan berhasil dibuat! Kode: <strong>$kode</strong>. Silakan upload bukti pembayaran.";
-                ob_end_clean();
-                header("Location: transaksi-detail.php?id=$id_transaksi");
-                exit;
-
-            } catch (Exception $e) {
-                $koneksi->rollback();
-                $error = 'Gagal membuat pesanan: ' . $e->getMessage();
+            foreach ($cart as $id_p => $item) {
+                $sub = round($item['harga'] * $item['qty'], 2);
+                $det = $koneksi->prepare("INSERT INTO detail_transaksi (id_transaksi, id_produk, nama_produk, harga_satuan, qty, subtotal) VALUES (?,?,?,?,?,?)");
+                $det->bind_param("iisdid", $id_transaksi, $id_p, $item['nama'], $item['harga'], $item['qty'], $sub);
+                $det->execute();
+                $det->close();
+                $koneksi->query("UPDATE produk SET stok = stok - {$item['qty']} WHERE id = $id_p AND stok >= {$item['qty']}");
             }
+
+            $koneksi->commit();
+            $_SESSION['cart'] = [];
+            $_SESSION['pesan'] = "success|Pesanan berhasil dibuat! Kode: <strong>$kode</strong>. Silakan scan QRIS dan upload bukti bayar.";
+            ob_end_clean();
+            header("Location: transaksi-detail.php?id=$id_transaksi");
+            exit;
+
+        } catch (Exception $e) {
+            $koneksi->rollback();
+            $error = 'Gagal membuat pesanan. Silakan coba kembali.';
+            error_log("Checkout error: " . $e->getMessage());
         }
     }
 }
@@ -98,32 +90,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'checkou
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Checkout — HH-FIT</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="../assets/css/user-style.css"/>
   <style>
-    .checkout-section{background:var(--green-card);border:1px solid var(--border);border-radius:16px;padding:1.4rem;}
-    .item-row{display:flex;align-items:center;gap:.75rem;padding:.6rem 0;border-bottom:1px solid var(--border);}
+    .checkout-card{background:var(--green-card);border:1px solid var(--border);border-radius:16px;padding:1.4rem;}
+    .item-row{display:flex;align-items:center;gap:.75rem;padding:.65rem 0;border-bottom:1px solid var(--border);}
     .item-row:last-child{border-bottom:none;}
     .item-thumb{width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--border);background:#0d1a0f;flex-shrink:0;}
-    .metode-btn{position:relative;}
-    .metode-btn input[type="radio"]{position:absolute;opacity:0;width:0;}
-    .metode-btn label{display:flex;align-items:center;gap:.6rem;padding:.75rem 1.1rem;border-radius:10px;border:2px solid var(--border);background:rgba(255,255,255,.03);font-size:.88rem;font-weight:600;cursor:pointer;transition:.2s;color:var(--text-muted-light);width:100%;}
-    .metode-btn input:checked+label{border-color:var(--gold);background:rgba(201,168,76,.1);color:var(--gold);}
-    .bank-info{background:rgba(201,168,76,.06);border:1px solid rgba(201,168,76,.2);border-radius:10px;padding:.85rem 1rem;margin-top:.75rem;display:none;}
-    .qris-info{background:rgba(124,58,237,.06);border:1px solid rgba(124,58,237,.3);border-radius:10px;padding:.85rem 1rem;margin-top:.75rem;display:none;}
-    .info-visible{display:block!important;}
   </style>
 </head>
 <body>
 
 <nav class="hhfit-navbar fixed-top px-4 d-flex align-items-center justify-content-between">
   <a href="index.php" class="navbar-brand d-flex align-items-center gap-2 text-decoration-none">
-    <div class="brand-icon"><i class="bi bi-lightning-charge-fill"></i></div>
-    <div><span class="brand-name">HH-FIT</span><span class="brand-sub d-block">FITNESS CENTER</span></div>
+    <img src="../assets/img/logo-hhfit.png" alt="HH-FIT" class="logo-img" onerror="this.style.display='none'">
   </a>
   <div class="d-flex gap-2">
     <a href="keranjang.php" class="btn btn-outline-gold btn-sm"><i class="bi bi-cart me-1"></i>Keranjang (<?=$total_item?>)</a>
@@ -131,28 +116,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'checkou
   </div>
 </nav>
 
+<?= render_toast() ?>
+
 <div class="inner-page">
   <div class="page-header">
     <div class="container">
       <h1 class="page-title"><i class="bi bi-bag-check me-2"></i>Checkout</h1>
-      <p style="color:var(--text-muted);font-size:.82rem;margin:4px 0 0;">Periksa pesanan dan pilih metode pembayaran.</p>
+      <p style="color:var(--text-muted);font-size:.82rem;margin:4px 0 0;">Periksa pesanan dan lakukan pembayaran via QRIS.</p>
     </div>
   </div>
 
   <div class="container py-4">
     <?php if($error): ?>
-    <div class="alert-hhfit-danger p-3 mb-4 rounded d-flex align-items-center gap-2">
-      <i class="bi bi-exclamation-circle-fill"></i><?=htmlspecialchars($error)?>
+    <div class="alert-hhfit-danger p-3 mb-4 d-flex align-items-start gap-2">
+      <i class="bi bi-exclamation-circle-fill mt-1"></i>
+      <span><?= $error ?></span>
     </div>
     <?php endif; ?>
 
-    <form method="POST" id="formCheckout">
+    <form method="POST" id="formCheckout" data-loading="Membuat pesanan...">
       <input type="hidden" name="aksi" value="checkout">
       <div class="row g-4">
 
-        <!-- Kiri: Ringkasan Pesanan -->
+        <!-- Ringkasan Pesanan -->
         <div class="col-lg-7">
-          <div class="checkout-section mb-3">
+          <div class="checkout-card mb-3">
             <h6 style="font-weight:700;color:var(--gold);margin-bottom:1rem;"><i class="bi bi-box-seam me-2"></i>Ringkasan Pesanan</h6>
             <?php foreach($cart as $id_p => $item): ?>
             <div class="item-row">
@@ -170,64 +158,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'checkou
             <?php endforeach; ?>
           </div>
 
-          <!-- Catatan -->
-          <div class="checkout-section">
-            <h6 style="font-weight:700;margin-bottom:.75rem;font-size:.9rem;"><i class="bi bi-chat-text me-2 text-gold"></i>Catatan Pesanan (opsional)</h6>
-            <textarea name="catatan" class="form-control" rows="2" placeholder="Contoh: Tolong disiapkan sebelum sesi jam 08.00..."></textarea>
+          <div class="checkout-card">
+            <h6 style="font-weight:700;margin-bottom:.75rem;font-size:.9rem;"><i class="bi bi-chat-text me-2 text-gold"></i>Catatan (opsional)</h6>
+            <textarea name="catatan" class="form-control" rows="2" placeholder="Catatan untuk pesananmu..."></textarea>
           </div>
         </div>
 
-        <!-- Kanan: Metode Bayar + Tombol -->
+        <!-- Pembayaran QRIS -->
         <div class="col-lg-5">
-          <div class="checkout-section">
-            <h6 style="font-weight:700;color:var(--gold);margin-bottom:1rem;"><i class="bi bi-credit-card me-2"></i>Metode Pembayaran</h6>
-            <div class="d-flex flex-column gap-2">
-              <div class="metode-btn">
-                <input type="radio" name="metode_bayar" id="m_tf" value="Transfer Bank" onchange="showPayInfo('transfer')" required>
-                <label for="m_tf"><i class="bi bi-bank2" style="color:#64b5f6;font-size:1.2rem;"></i>Transfer Bank BCA</label>
-              </div>
-              <div class="metode-btn">
-                <input type="radio" name="metode_bayar" id="m_qr" value="QRIS" onchange="showPayInfo('qris')">
-                <label for="m_qr"><i class="bi bi-qr-code-scan" style="color:#a78bfa;font-size:1.2rem;"></i>Bayar via QRIS</label>
-              </div>
-              <div class="metode-btn">
-                <input type="radio" name="metode_bayar" id="m_cs" value="Cash" onchange="showPayInfo('cash')">
-                <label for="m_cs"><i class="bi bi-cash-stack" style="color:#81c784;font-size:1.2rem;"></i>Bayar di Tempat (Cash)</label>
-              </div>
+          <div class="checkout-card">
+            <h6 style="font-weight:700;color:var(--gold);margin-bottom:1rem;"><i class="bi bi-qr-code-scan me-2"></i>Pembayaran QRIS</h6>
+
+            <div class="qris-payment-box mb-3">
+              <img src="../assets/uploads/qris/qris-hhfit.jpg" alt="QRIS HH-FIT"
+                   onerror="this.outerHTML='<div style=\'padding:2rem;text-align:center;color:#9ca3af;font-size:.83rem;\'>⚠ Gambar QRIS tidak ditemukan</div>'">
+              <div class="qris-merchant-name mt-2">HH-FIT Fitness Center</div>
+              <div style="font-size:.75rem;color:#6b7280;">Scan QR code di atas untuk membayar</div>
+              <div style="font-size:1.1rem;font-weight:800;color:#1a7a4a;margin-top:.5rem;"><?=rupiah($subtotal)?></div>
             </div>
 
-            <!-- Info Bank -->
-            <div class="bank-info" id="info_transfer">
-              <div style="font-size:.7rem;color:var(--text-muted);font-weight:700;text-transform:uppercase;margin-bottom:4px;">Rekening BCA HH-FIT</div>
-              <div style="font-size:1.15rem;font-weight:800;color:#64b5f6;">1234 567 890</div>
-              <div style="font-size:.8rem;color:var(--text-muted-light);">a.n Rucci Nabil Pratama</div>
-              <button type="button" onclick="navigator.clipboard.writeText('1234567890').then(()=>alert('✅ Nomor rekening disalin!'))" class="btn-gold-sm mt-2" style="font-size:.73rem;padding:.3rem .8rem;">📋 Salin</button>
+            <div class="p-3 mb-3" style="background:rgba(129,199,132,.05);border:1px solid rgba(129,199,132,.15);border-radius:10px;font-size:.78rem;color:var(--text-muted);">
+              <ol style="margin:0;padding-left:1.2rem;line-height:1.8;">
+                <li>Buka aplikasi e-wallet / m-banking</li>
+                <li>Scan QR code di atas</li>
+                <li>Masukkan nominal <strong style="color:var(--gold);"><?=rupiah($subtotal)?></strong></li>
+                <li>Klik <strong>Buat Pesanan</strong> di bawah</li>
+                <li>Upload screenshot bukti bayar di halaman berikutnya</li>
+              </ol>
             </div>
 
-            <!-- Info QRIS -->
-            <div class="qris-info" id="info_qris">
-              <div style="font-size:.7rem;color:#a78bfa;font-weight:700;text-transform:uppercase;margin-bottom:6px;">Scan QRIS HH-FIT</div>
-              <img src="../assets/uploads/qris/qris-hhfit.png" alt="QRIS" style="width:160px;height:160px;object-fit:contain;border:2px solid #e5e7eb;border-radius:8px;background:#fff;padding:6px;display:block;" onerror="this.style.display='none'">
-              <div style="font-size:.74rem;color:var(--text-muted);margin-top:8px;">Setelah bayar, upload bukti di halaman detail pesanan.</div>
-            </div>
-
-            <!-- Total & Submit -->
-            <div style="border-top:1px solid var(--border);padding-top:1rem;margin-top:1rem;">
+            <div style="border-top:1px solid var(--border);padding-top:1rem;">
               <div class="d-flex justify-content-between align-items-center mb-3">
-                <span style="color:var(--text-muted);font-size:.88rem;">Total Pembayaran</span>
+                <span style="color:var(--text-muted);font-size:.88rem;">Total Bayar</span>
                 <span style="font-size:1.3rem;font-weight:800;color:var(--gold);"><?=rupiah($subtotal)?></span>
               </div>
               <button type="submit" class="btn btn-gold w-100 py-2" id="btnCheckout">
-                <i class="bi bi-bag-check me-2"></i>Buat Pesanan
+                <i class="bi bi-bag-check me-2"></i>Buat Pesanan & Upload Bukti
               </button>
               <a href="keranjang.php" class="btn btn-outline-gold w-100 mt-2 py-2" style="font-size:.85rem;">
                 <i class="bi bi-arrow-left me-1"></i>Kembali ke Keranjang
               </a>
-            </div>
-
-            <div class="mt-2 p-2" style="background:rgba(201,168,76,.05);border:1px solid rgba(201,168,76,.1);border-radius:8px;font-size:.73rem;color:var(--text-muted);text-align:center;">
-              <i class="bi bi-info-circle text-gold me-1"></i>
-              Upload bukti bayar setelah pesanan dibuat. Admin akan verifikasi dalam 1×24 jam.
             </div>
           </div>
         </div>
@@ -237,19 +207,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['aksi'] ?? '') === 'checkou
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-function showPayInfo(type) {
-  document.getElementById('info_transfer').classList.remove('info-visible');
-  document.getElementById('info_qris').classList.remove('info-visible');
-  if (type === 'transfer') document.getElementById('info_transfer').classList.add('info-visible');
-  if (type === 'qris')     document.getElementById('info_qris').classList.add('info-visible');
-}
-document.getElementById('formCheckout').addEventListener('submit', function(e) {
-  const btn = document.getElementById('btnCheckout');
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Memproses...';
-});
-</script>
+<script src="../assets/js/hhfit.js"></script>
 <?php ob_end_flush(); ?>
 </body>
 </html>

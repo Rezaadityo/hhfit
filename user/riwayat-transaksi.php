@@ -32,7 +32,8 @@ $status_map = [
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Riwayat Pesanan — HH-FIT</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet"/>
@@ -51,8 +52,7 @@ $status_map = [
 <body>
 <nav class="hhfit-navbar fixed-top px-4 d-flex align-items-center justify-content-between">
   <a href="index.php" class="navbar-brand d-flex align-items-center gap-2 text-decoration-none">
-    <div class="brand-icon"><i class="bi bi-lightning-charge-fill"></i></div>
-    <div><span class="brand-name">HH-FIT</span><span class="brand-sub d-block">FITNESS CENTER</span></div>
+    <img src="../assets/img/logo-hhfit.png" alt="HH-FIT" class="logo-img" onerror="this.style.display='none'">
   </a>
   <div class="d-flex gap-2">
     <a href="produk.php" class="btn btn-outline-gold btn-sm"><i class="bi bi-box-seam me-1"></i>Produk</a>
@@ -102,6 +102,7 @@ $status_map = [
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/hhfit.js"></script>
 <?php ob_end_flush(); ?>
 </body>
 </html>

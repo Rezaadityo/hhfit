@@ -23,6 +23,7 @@ $badge_konsul = (int)$koneksi->query("SELECT COUNT(*) as c FROM konsultasi WHERE
 <html lang="id">
 <head>
   <meta charset="UTF-8"/>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png"/>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title><?= htmlspecialchars($page_title) ?> — HH-FIT Admin</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
@@ -64,7 +65,9 @@ $badge_konsul = (int)$koneksi->query("SELECT COUNT(*) as c FROM konsultasi WHERE
 
 <div class="sidebar" id="sidebar">
   <div class="sidebar-brand">
-    <div class="brand-logo"><i class="bi bi-lightning-charge-fill"></i></div>
+    <img src="../assets/img/logo-hhfit.png" alt="HH-FIT" class="logo-img-admin"
+         onerror="this.style.display='none';document.getElementById('adminLogoFallback').style.display='flex'">
+    <div id="adminLogoFallback" class="brand-logo" style="display:none;"><i class="bi bi-lightning-charge-fill"></i></div>
     <div><div class="brand-text">HH-FIT</div><div class="brand-sub2">Admin Panel</div></div>
   </div>
   <div class="py-2">

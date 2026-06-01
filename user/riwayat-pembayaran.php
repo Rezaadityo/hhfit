@@ -99,7 +99,8 @@ if ($notifs) $koneksi->query("UPDATE notifikasi SET is_read=1 WHERE id_user=$id_
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Riwayat Pembayaran — HH-FIT</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet"/>
@@ -150,8 +151,7 @@ if ($notifs) $koneksi->query("UPDATE notifikasi SET is_read=1 WHERE id_user=$id_
 
 <nav class="hhfit-navbar fixed-top px-4 d-flex align-items-center justify-content-between">
   <a href="index.php" class="navbar-brand d-flex align-items-center gap-2 text-decoration-none">
-    <div class="brand-icon"><i class="bi bi-lightning-charge-fill"></i></div>
-    <div><span class="brand-name">HH-FIT</span><span class="brand-sub d-block">FITNESS CENTER</span></div>
+    <img src="../assets/img/logo-hhfit.png" alt="HH-FIT" class="logo-img" onerror="this.style.display='none'">
   </a>
   <div class="d-flex gap-2">
     <a href="booking.php" class="btn btn-gold btn-sm"><i class="bi bi-plus me-1"></i>Booking Baru</a>
@@ -272,16 +272,12 @@ if ($notifs) $koneksi->query("UPDATE notifikasi SET is_read=1 WHERE id_user=$id_
             <?php if($b['status_bayar']!=='ditolak'): ?>
             <div class="metode-options">
               <div class="metode-btn">
-                <input type="radio" name="metode" id="tf_<?=$b['id_booking']?>" value="Transfer Bank" onchange="pilihMetode(<?=$b['id_booking']?>,'transfer')" required>
-                <label for="tf_<?=$b['id_booking']?>">💳 Transfer Bank</label>
-              </div>
-              <div class="metode-btn">
-                <input type="radio" name="metode" id="qr_<?=$b['id_booking']?>" value="QRIS" onchange="pilihMetode(<?=$b['id_booking']?>,'qris')">
-                <label for="qr_<?=$b['id_booking']?>">📱 QRIS</label>
+                <input type="radio" name="metode" id="qr_<?=$b['id_booking']?>" value="QRIS" onchange="pilihMetode(<?=$b['id_booking']?>,'qris')" required>
+                <label for="qr_<?=$b['id_booking']?>">📱 Bayar via QRIS</label>
               </div>
               <div class="metode-btn">
                 <input type="radio" name="metode" id="cs_<?=$b['id_booking']?>" value="Cash" onchange="pilihMetode(<?=$b['id_booking']?>,'cash')">
-                <label for="cs_<?=$b['id_booking']?>">💵 Bayar di Tempat</label>
+                <label for="cs_<?=$b['id_booking']?>">💵 Bayar di Tempat (Cash)</label>
               </div>
             </div>
             <?php else: ?>
@@ -299,7 +295,7 @@ if ($notifs) $koneksi->query("UPDATE notifikasi SET is_read=1 WHERE id_user=$id_
             <!-- QRIS -->
             <div class="qris-box" id="qris_<?=$b['id_booking']?>" style="<?=$b['status_bayar']==='ditolak'&&$b['metode']==='QRIS'?'':'display:none;'?>">
               <div style="font-size:.7rem;color:#a78bfa;font-weight:700;text-transform:uppercase;margin-bottom:6px;">Scan QRIS HH-FIT</div>
-              <img src="../assets/uploads/qris/qris-hhfit.png" alt="QRIS" style="width:170px;height:170px;object-fit:contain;border:2px solid #e5e7eb;border-radius:8px;background:#fff;padding:6px;display:block;" onerror="this.style.display='none'">
+              <img src="../assets/uploads/qris/qris-hhfit.jpg" alt="QRIS" style="width:170px;height:170px;object-fit:contain;border:2px solid #e5e7eb;border-radius:8px;background:#fff;padding:6px;display:block;" onerror="this.style.display='none'">
               <div style="font-size:.75rem;color:var(--text-muted);margin-top:8px;">Upload screenshot bukti QRIS setelah bayar.</div>
             </div>
 
@@ -328,15 +324,19 @@ if ($notifs) $koneksi->query("UPDATE notifikasi SET is_read=1 WHERE id_user=$id_
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/hhfit.js"></script>
 <script>
 function pilihMetode(id, metode) {
-  const bank   = document.getElementById('bank_'+id);
   const qris   = document.getElementById('qris_'+id);
   const upload = document.getElementById('upload_'+id);
   const label  = document.getElementById('upload_label_'+id);
-  bank.style.display='none'; qris.style.display='none'; upload.classList.remove('show');
-  if (metode==='transfer') { bank.style.display='block'; upload.classList.add('show'); if(label)label.textContent='Upload bukti transfer'; }
-  else if (metode==='qris'){ qris.style.display='block'; upload.classList.add('show'); if(label)label.textContent='Upload screenshot QRIS'; }
+  if(qris) qris.style.display='none';
+  if(upload) upload.classList.remove('show');
+  if (metode==='qris'){
+    if(qris) qris.style.display='block';
+    if(upload) upload.classList.add('show');
+    if(label)  label.textContent='Upload screenshot bukti QRIS';
+  }
 }
 function showFile(input, id) {
   const el = document.getElementById(id);

@@ -43,7 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/png" href="../../assets/img/favicon.png"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>HH-FIT | Daftar</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet"/>
@@ -60,8 +61,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
 <nav class="hhfit-navbar fixed-top px-4 d-flex align-items-center justify-content-between">
   <a href="../../user/index.php" class="navbar-brand d-flex align-items-center gap-2 text-decoration-none">
-    <div class="brand-icon"><i class="bi bi-lightning-charge-fill"></i></div>
-    <div><span class="brand-name">HH-FIT</span><span class="brand-sub d-block">FITNESS CENTER</span></div>
+    <img src="../../assets/img/logo-hhfit.png" alt="HH-FIT" class="logo-img" onerror="this.style.display='none'">
   </a>
   <a href="login.php" class="btn btn-outline-gold btn-sm">Sudah punya akun? Masuk</a>
 </nav>
@@ -69,7 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <div class="auth-page">
   <div class="auth-card">
     <div class="text-center mb-4">
-      <div class="brand-icon mx-auto mb-3" style="width:56px;height:56px;font-size:1.6rem;"><i class="bi bi-lightning-charge-fill"></i></div>
+      <img src="../../assets/img/logo-hhfit.png" alt="HH-FIT" class="logo-img-auth mx-auto d-block" onerror="this.style.display='none'">
       <h4 style="font-family:'Bebas Neue',cursive;letter-spacing:2px;font-size:1.8rem;">BUAT AKUN BARU</h4>
       <p class="text-muted-light" style="font-size:.85rem;">Bergabung dengan HH-FIT — Gratis!</p>
     </div>
@@ -134,5 +134,6 @@ document.getElementById('pw2')?.addEventListener('input', function() {
     : '<span style="color:#e57373;"><i class="bi bi-x-circle me-1"></i>Password tidak cocok</span>';
 });
 </script>
+<script src="../../assets/js/hhfit.js"></script>
 </body>
 </html>

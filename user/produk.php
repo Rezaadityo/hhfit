@@ -40,7 +40,8 @@ if (isset($_SESSION['pesan'])) { $pesan=$_SESSION['pesan']; unset($_SESSION['pes
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Produk Herbalife — HH-FIT</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet"/>
@@ -130,13 +131,8 @@ if (isset($_SESSION['pesan'])) { $pesan=$_SESSION['pesan']; unset($_SESSION['pes
   </div>
 </nav>
 
-<?php if($pesan): [$t,$m]=explode('|',$pesan,2); ?>
-<div class="toast-hhfit toast-<?=$t?>" id="toastMsg">
-  <i class="bi bi-<?=$t==='success'?'check-circle-fill':'exclamation-circle-fill'?> me-2"></i><?=htmlspecialchars($m)?>
-  <button onclick="document.getElementById('toastMsg').remove()" style="float:right;background:none;border:none;color:inherit;cursor:pointer;">✕</button>
-</div>
-<script>setTimeout(()=>{const t=document.getElementById('toastMsg');if(t)t.remove();},6000);</script>
-<?php endif; ?>
+<?= render_toast() ?>
+<?= render_toast() ?>
 
 <div class="inner-page">
   <div class="page-header">
@@ -311,6 +307,7 @@ if (isset($_SESSION['pesan'])) { $pesan=$_SESSION['pesan']; unset($_SESSION['pes
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="../assets/js/hhfit.js"></script>
 <script>
 function lihatDetail(p, fotoUrl) {
   document.getElementById('detail_nama_title').textContent = p.nama_produk;

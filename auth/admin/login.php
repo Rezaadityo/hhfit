@@ -26,7 +26,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <meta charset="UTF-8"/>
+  <link rel="icon" type="image/png" href="../../assets/img/favicon.png"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Login Admin — HH-FIT</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet"/>
@@ -50,9 +51,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <body>
 <div class="card">
   <div class="text-center mb-4">
-    <div style="width:56px;height:56px;background:linear-gradient(135deg,#C9A84C,#a07830);border-radius:14px;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:1.5rem;color:#0d1a0f;">
-      <i class="bi bi-shield-lock-fill"></i>
-    </div>
+    <img src="../../assets/img/logo-hhfit.png" alt="HH-FIT" class="logo-img-auth mx-auto d-block" style="margin-bottom:.5rem;" onerror="this.style.display='none'">
     <div class="brand">HH-FIT ADMIN</div>
     <p style="color:#4a6a50;font-size:.82rem;margin:4px 0 0;">Panel Administrasi</p>
   </div>
@@ -88,5 +87,6 @@ function tp() {
   e.className = p.type === 'password' ? 'bi bi-eye' : 'bi bi-eye-slash';
 }
 </script>
+<script src="../../assets/js/hhfit.js"></script>
 </body>
 </html>
