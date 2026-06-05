@@ -4,8 +4,10 @@
  * ob_start() di sini menangkap semua output sehingga header('Location:')
  * di halaman admin tidak akan error "headers already sent".
  */
-ob_start();
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    ob_start();
+    session_start();
+}
 if (!isset($_SESSION['admin_id'])) {
     header("Location: ../auth/admin/login.php");
     exit;

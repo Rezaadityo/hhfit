@@ -1,59 +1,29 @@
 <?php
 /**
  * booking.php
- * FIX: Foreign key error diatasi dengan memastikan id_member valid sebelum INSERT.
- * Jika member row belum ada, dibuat dulu secara otomatis.
+ * FIX: 
+ * 1. Hapus fungsi get_or_create_member() duplikat (sudah ada di helpers.php)
+ * 2. Perbaiki path require_once helpers.php (hilangkan slash di depan)
  */
 ob_start();
 session_start();
 if (!isset($_SESSION['user_id'])) { header("Location: ../auth/user/login.php"); exit; }
 require_once '../config/database.php';
-require_once '../config/helpers.php';
+require_once '../config/helpers.php'; // FIX: hilangkan slash di awal '/../...'
 
 $userName = $_SESSION['user_name'];
 $id_user  = (int)$_SESSION['user_id'];
 $error    = '';
 
-// ── FIX UTAMA: Pastikan id_member selalu valid ─────────────────
-function get_or_create_member($koneksi, int $id_user): ?int {
-    // Cek apakah member sudah ada
-    $stmt = $koneksi->prepare("SELECT id_member FROM member WHERE id_user = ? LIMIT 1");
-    $stmt->bind_param("i", $id_user);
-    $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-
-    if ($row) {
-        return (int)$row['id_member'];
-    }
-
-    // Belum ada → buat baru (pastikan user ada di tabel users)
-    $chk = $koneksi->prepare("SELECT id_user FROM users WHERE id_user = ? LIMIT 1");
-    $chk->bind_param("i", $id_user);
-    $chk->execute();
-    if (!$chk->get_result()->fetch_assoc()) {
-        return null; // user tidak ada sama sekali, paksa logout
-    }
-    $chk->close();
-
-    $ins = $koneksi->prepare("INSERT INTO member (id_user, tanggal_daftar, status) VALUES (?, CURDATE(), 'aktif')");
-    $ins->bind_param("i", $id_user);
-    if ($ins->execute()) {
-        $id = (int)$koneksi->insert_id;
-        $ins->close();
-        return $id;
-    }
-    return null;
-}
+// FIX: fungsi get_or_create_member() DIHAPUS dari sini, sudah ada di helpers.php
 
 $id_member = get_or_create_member($koneksi, $id_user);
 if (!$id_member) {
-    // User tidak punya data member & tidak bisa dibuat → paksa logout
     session_destroy();
     header("Location: ../auth/user/login.php?err=no_member");
     exit;
 }
-$_SESSION['id_member'] = $id_member; // selalu sinkron session
+$_SESSION['id_member'] = $id_member;
 
 // Auto-cancel booking yang melewati batas waktu pembayaran
 $koneksi->query("
@@ -136,7 +106,8 @@ $colors = ['#4CAF50','#FF6B35','#FFD700','#E91E63','#9C27B0','#2196F3','#00BCD4'
 <html lang="id">
 <head>
   <meta charset="UTF-8"/>
-  <link rel="icon" type="image/png" href="../assets/img/favicon.png"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <link rel="icon" type="image/png" href="../assets/img/favicon.png"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Booking Kelas — HH-FIT</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet"/>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet"/>
