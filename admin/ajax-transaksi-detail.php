@@ -1,5 +1,8 @@
 <?php
 session_start();
+// Tolak member yang login sebagai user biasa
+if (isset($_SESSION['user_id']) && !isset($_SESSION['admin_id'])) { http_response_code(403); exit; }
+// Tolak siapa pun tanpa session admin
 if (!isset($_SESSION['admin_id'])) { http_response_code(403); exit; }
 require_once '../config/database.php';
 require_once '../config/helpers.php';

@@ -1,4 +1,15 @@
 <?php
+/**
+ * admin/index.php — Dashboard Admin HH-FIT
+ *
+ * KEAMANAN:
+ * Halaman ini dilindungi oleh middleware di includes/header.php.
+ * Guard berlapis dua:
+ *   Lapis 1 → Member (user_id) yang iseng akses URL ini → redirect ke user/index.php
+ *   Lapis 2 → Siapa pun tanpa admin_id (guest/session expired) → redirect ke auth/admin/login.php
+ *
+ * JANGAN hapus baris require_once di bawah ini.
+ */
 $page_title = 'Dashboard';
 require_once 'includes/header.php';
 

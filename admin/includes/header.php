@@ -8,6 +8,21 @@ if (session_status() === PHP_SESSION_NONE) {
     ob_start();
     session_start();
 }
+
+// ════════════════════════════════════════════════════════════
+//  MIDDLEWARE KEAMANAN ADMIN — Lapis 1 & 2
+// ════════════════════════════════════════════════════════════
+
+// Lapis 1 — Tolak member yang sedang login sebagai user biasa.
+// Jika session user_id ada (member), tendang ke halaman home member.
+// Ini mencegah member yang iseng mengetik URL admin/ langsung.
+if (isset($_SESSION['user_id']) && !isset($_SESSION['admin_id'])) {
+    header("Location: ../user/index.php");
+    exit;
+}
+
+// Lapis 2 — Tolak siapa pun yang tidak punya session admin_id yang valid.
+// Ini menangani: guest, session expired, atau percobaan akses langsung.
 if (!isset($_SESSION['admin_id'])) {
     header("Location: ../auth/admin/login.php");
     exit;

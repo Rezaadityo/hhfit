@@ -5,6 +5,11 @@
  */
 ob_start();
 session_start();
+// Lapis 1: tendang member yang sedang login sebagai user biasa
+if (isset($_SESSION['user_id']) && !isset($_SESSION['admin_id'])) {
+    header("Location: ../user/index.php"); exit;
+}
+// Lapis 2: tendang siapa pun tanpa session admin
 if (!isset($_SESSION['admin_id'])) { header("Location: ../auth/admin/login.php"); exit; }
 require_once '../config/database.php';
 require_once '../config/helpers.php';

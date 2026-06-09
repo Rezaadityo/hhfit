@@ -115,13 +115,16 @@ if (isset($_SESSION['pesan'])) { $pesan=$_SESSION['pesan']; unset($_SESSION['pes
           </ul>
         </div>
         <?php else: ?>
-        <a href="keranjang.php" class="btn btn-outline-gold btn-sm position-relative">
+        <a href="keranjang.php" class="btn btn-outline-gold btn-sm position-relative" id="cartNavBtn">
           <i class="bi bi-cart me-1"></i>Keranjang
           <?php
-          $cart_count = array_sum(array_column($_SESSION['cart'] ?? [], 'qty'));
-          if($cart_count > 0): ?>
-          <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill" style="background:var(--gold);color:#0d1a0f;font-size:.55rem;"><?=$cart_count?></span>
-          <?php endif; ?>
+            $cart_total = array_sum(array_column($_SESSION['cart'] ?? [], 'qty'))
+                        + count($_SESSION['cart_booking'] ?? []);
+          ?>
+          <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill"
+                id="cartBadge"
+                style="background:var(--gold);color:#0d1a0f;font-size:.55rem;<?=$cart_total>0?'':('display:none;')?>"
+          ><?=$cart_total?></span>
         </a>
         <a href="../auth/user/login.php" class="btn btn-outline-gold btn-sm">Masuk</a>
         <a href="../auth/user/register.php" class="btn btn-gold btn-sm">Daftar</a>
@@ -131,7 +134,6 @@ if (isset($_SESSION['pesan'])) { $pesan=$_SESSION['pesan']; unset($_SESSION['pes
   </div>
 </nav>
 
-<?= render_toast() ?>
 <?= render_toast() ?>
 
 <div class="inner-page">
@@ -220,14 +222,12 @@ if (isset($_SESSION['pesan'])) { $pesan=$_SESSION['pesan']; unset($_SESSION['pes
               </button>
               <?php if($p['stok']>0): ?>
               <?php if($isLoggedIn): ?>
-              <form method="POST" action="keranjang.php" style="flex:1;">
-                <input type="hidden" name="aksi" value="tambah">
-                <input type="hidden" name="id_produk" value="<?=$p['id']?>">
-                <input type="hidden" name="qty" value="1">
-                <button type="submit" class="btn-gold-sm w-100">
-                  <i class="bi bi-cart-plus me-1"></i>Beli
-                </button>
-              </form>
+              <button type="button" class="btn-gold-sm w-100 btn-ajax-cart"
+                data-id="<?=$p['id']?>"
+                data-nama="<?=htmlspecialchars($p['nama_produk'],ENT_QUOTES)?>"
+                onclick="ajaxAddCart(this,<?=$p['id']?>,1)">
+                <i class="bi bi-cart-plus me-1"></i>Beli
+              </button>
               <?php else: ?>
               <a href="../auth/user/login.php" class="btn-gold-sm flex-fill text-center">
                 <i class="bi bi-box-arrow-in-right me-1"></i>Login Dulu
@@ -295,12 +295,11 @@ if (isset($_SESSION['pesan'])) { $pesan=$_SESSION['pesan']; unset($_SESSION['pes
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
-        <form method="POST" action="keranjang.php" id="formDetailBeli">
-          <input type="hidden" name="aksi" value="tambah">
-          <input type="hidden" name="id_produk" id="detail_beli_id" value="">
-          <input type="hidden" name="qty" value="1">
-          <button type="submit" class="btn btn-gold btn-sm" id="detail_beli_btn"><i class="bi bi-cart-plus me-1"></i>Masuk Keranjang</button>
-        </form>
+        <input type="hidden" id="detail_beli_id" value="">
+          <button type="button" class="btn btn-gold btn-sm" id="detail_beli_btn"
+                  onclick="ajaxAddCart(this, parseInt(document.getElementById('detail_beli_id').value), 1)">
+            <i class="bi bi-cart-plus me-1"></i>Masuk Keranjang
+          </button>
       </div>
     </div>
   </div>
@@ -309,6 +308,108 @@ if (isset($_SESSION['pesan'])) { $pesan=$_SESSION['pesan']; unset($_SESSION['pes
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 <script src="../assets/js/hhfit.js"></script>
 <script>
+/* ═══════════════════════════════════════════════════════════════
+   TOAST IN-PAGE (tanpa reload)
+   Dipakai oleh AJAX cart dan fungsi lain di halaman produk
+═══════════════════════════════════════════════════════════════ */
+function showToast(msg, type = 'success') {
+  // Hapus toast lama jika ada
+  document.getElementById('toastMsg')?.remove();
+
+  const icons = {
+    success : 'check-circle-fill',
+    error   : 'x-circle-fill',
+    warning : 'exclamation-triangle-fill',
+    info    : 'info-circle-fill',
+  };
+  const icon = icons[type] || icons.info;
+
+  const div = document.createElement('div');
+  div.id        = 'toastMsg';
+  div.className = `toast-hhfit toast-${type}`;
+  div.innerHTML =
+    `<i class="bi bi-${icon}" style="flex-shrink:0;margin-top:2px;"></i>` +
+    `<span style="flex:1;">${msg}</span>` +
+    `<button class="toast-close" onclick="this.closest('#toastMsg')?.remove()">&#x2715;</button>`;
+  document.body.appendChild(div);
+
+  // Auto-hilang setelah 4 detik
+  setTimeout(() => div.remove(), 4000);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   AJAX ADD TO CART — tetap di halaman produk, tidak redirect
+═══════════════════════════════════════════════════════════════ */
+function ajaxAddCart(btnEl, idProduk, qty) {
+  if (!idProduk) return;
+
+  // Loading state pada tombol
+  const originalHTML = btnEl.innerHTML;
+  btnEl.disabled  = true;
+  btnEl.innerHTML = '<span class="spinner-border spinner-border-sm" style="width:.7rem;height:.7rem;"></span> Menambahkan...';
+
+  const fd = new FormData();
+  fd.append('id_produk', idProduk);
+  fd.append('qty', qty || 1);
+
+  fetch('ajax_cart.php', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(data => {
+      if (data.ok) {
+        // 1. Tampilkan toast sukses in-page
+        showToast(data.message, 'success');
+
+        // 2. Update badge keranjang di navbar — live tanpa reload
+        updateCartBadge(data.total_cart);
+
+        // 3. Feedback visual pada tombol: tampilkan "✓ Ditambahkan" sebentar
+        btnEl.innerHTML = '<i class="bi bi-check-lg me-1"></i>Ditambahkan!';
+        btnEl.style.background = 'rgba(129,199,132,.25)';
+        setTimeout(() => {
+          btnEl.innerHTML   = originalHTML;
+          btnEl.style.background = '';
+          btnEl.disabled    = false;
+        }, 1800);
+
+        // 4. Tutup modal detail jika sedang terbuka
+        const mdl = bootstrap.Modal.getInstance(document.getElementById('modalDetail'));
+        if (mdl) setTimeout(() => mdl.hide(), 600);
+
+      } else {
+        showToast(data.message || 'Gagal menambahkan ke keranjang.', 'error');
+        btnEl.innerHTML = originalHTML;
+        btnEl.disabled  = false;
+        // Redirect ke login jika session expired
+        if (data.redirect) setTimeout(() => window.location.href = data.redirect, 1500);
+      }
+    })
+    .catch(() => {
+      showToast('Koneksi gagal. Coba lagi.', 'error');
+      btnEl.innerHTML = originalHTML;
+      btnEl.disabled  = false;
+    });
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   UPDATE BADGE KERANJANG (navbar) via JS
+═══════════════════════════════════════════════════════════════ */
+function updateCartBadge(count) {
+  const badge = document.getElementById('cartBadge');
+  if (!badge) return;
+  if (count > 0) {
+    badge.textContent    = count;
+    badge.style.display  = '';
+    // Animasi bounce kecil
+    badge.style.transform = 'scale(1.4)';
+    setTimeout(() => badge.style.transform = '', 300);
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MODAL DETAIL PRODUK
+═══════════════════════════════════════════════════════════════ */
 function lihatDetail(p, fotoUrl) {
   document.getElementById('detail_nama_title').textContent = p.nama_produk;
   document.getElementById('detail_kategori').textContent   = p.kategori_produk;
@@ -317,40 +418,42 @@ function lihatDetail(p, fotoUrl) {
     ? `<span style="color:#81c784;"><i class="bi bi-check-circle-fill me-1"></i>${p.stok} unit tersedia</span>`
     : `<span style="color:#e57373;"><i class="bi bi-x-circle-fill me-1"></i>Stok habis</span>`;
   document.getElementById('detail_desc').textContent = p.deskripsi || 'Tidak ada deskripsi.';
+  document.getElementById('detail_beli_id').value    = p.id;
 
-  const foto = document.getElementById('detail_foto');
+  const foto        = document.getElementById('detail_foto');
   const placeholder = document.getElementById('detail_foto_placeholder');
   if (fotoUrl) {
-    foto.src = fotoUrl; foto.style.display='block'; placeholder.style.display='none';
+    foto.src = fotoUrl; foto.style.display = 'block'; placeholder.style.display = 'none';
   } else {
-    foto.style.display='none'; placeholder.style.display='flex';
+    foto.style.display = 'none'; placeholder.style.display = 'flex';
   }
 
-  const beliBtn = document.getElementById('detail_beli_btn');
+  const beliBtn    = document.getElementById('detail_beli_btn');
   beliBtn.disabled = p.stok <= 0;
-  beliBtn.onclick = () => {
-    bootstrap.Modal.getInstance(document.getElementById('modalDetail')).hide();
-    setTimeout(() => beliProduk(p.nama_produk, 'Rp ' + parseInt(p.harga).toLocaleString('id-ID')), 300);
-  };
 
   new bootstrap.Modal(document.getElementById('modalDetail')).show();
 }
 
-function beliProduk(nama, harga) {
-  document.getElementById('beli_nama_produk').textContent = nama;
-  document.getElementById('beli_harga_produk').textContent = harga;
-  new bootstrap.Modal(document.getElementById('modalBeli')).show();
-}
+/* ═══════════════════════════════════════════════════════════════
+   SCROLL REVEAL ANIMASI KARTU PRODUK
+═══════════════════════════════════════════════════════════════ */
+const revealObserver = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.style.opacity   = '1';
+      e.target.style.transform = 'translateY(0)';
+    }
+  });
+}, { threshold: .1 });
 
-// Scroll reveal animasi
-const observer = new IntersectionObserver(entries => {
-  entries.forEach(e => { if(e.isIntersecting) { e.target.style.opacity='1'; e.target.style.transform='translateY(0)'; } });
-},{threshold:.1});
 document.querySelectorAll('.produk-card').forEach(c => {
-  c.style.opacity='0'; c.style.transform='translateY(20px)'; c.style.transition='opacity .4s ease, transform .4s ease';
-  observer.observe(c);
+  c.style.opacity    = '0';
+  c.style.transform  = 'translateY(20px)';
+  c.style.transition = 'opacity .4s ease, transform .4s ease';
+  revealObserver.observe(c);
 });
 </script>
+
 <?php ob_end_flush(); ?>
 </body>
 </html>

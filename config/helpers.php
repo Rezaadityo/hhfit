@@ -76,13 +76,32 @@ function render_toast(): string {
     $icon = $icon_map[$type];
     $msg  = htmlspecialchars($msg, ENT_QUOTES, 'UTF-8');
     $css_type = $type === 'error' ? 'error' : $type;
-    return "<div class='toast-hhfit toast-{$css_type}' id='toastMsg'>
+
+    // ── Auto-redirect: set $_SESSION['pesan_redirect'] sebelum memanggil ini ──
+    $redirect_js   = '';
+    $progress_html = '';
+    if (isset($_SESSION['pesan_redirect'])) {
+        $url   = htmlspecialchars($_SESSION['pesan_redirect'], ENT_QUOTES, 'UTF-8');
+        $delay = (int)($_SESSION['pesan_redirect_delay'] ?? 2500);
+        unset($_SESSION['pesan_redirect'], $_SESSION['pesan_redirect_delay']);
+        $redirect_js   = "setTimeout(()=>{ window.location.href='{$url}'; }, {$delay});";
+        // Progress bar visual countdown
+        $progress_html = "<div class='toast-progress' style='animation:toastProgress {$delay}ms linear forwards;'></div>";
+    }
+
+    return "<div class='toast-hhfit toast-{$css_type}' id='toastMsg' style='position:relative;'>
                 <i class='bi bi-{$icon}' style='flex-shrink:0;margin-top:2px;'></i>
                 <span style='flex:1;'>{$msg}</span>
-                <button class='toast-close' onclick=\"document.getElementById('toastMsg')?.remove()\">✕</button>
+                <button class='toast-close' onclick=\"(function(){clearTimeout(window._toastRedirect);document.getElementById('toastMsg')?.remove();})()\">&#x2715;</button>
+                {$progress_html}
             </div>
-            <script>setTimeout(()=>{document.getElementById('toastMsg')?.remove();},6000);<\/script>";
+            <script>
+              setTimeout(()=>{ document.getElementById('toastMsg')?.remove(); }, 6500);
+              {$redirect_js}
+            <\/script>";
 }
+
+
 
 // ── Upload File ───────────────────────────────────────────────
 function upload_file(array $file, string $dir, array $allowed = ['jpg','jpeg','png','webp','pdf'], int $maxMB = 5): array {
@@ -165,6 +184,7 @@ function get_or_create_member($koneksi, int $id_user): ?int {
 
 // ── Cart Count ────────────────────────────────────────────────
 function cart_count(): int {
-    if (!isset($_SESSION['cart'])) return 0;
-    return (int)array_sum(array_column($_SESSION['cart'], 'qty'));
+    $produk_count   = isset($_SESSION['cart'])         ? (int)array_sum(array_column($_SESSION['cart'], 'qty')) : 0;
+    $booking_count  = isset($_SESSION['cart_booking']) ? count($_SESSION['cart_booking'])                       : 0;
+    return $produk_count + $booking_count;
 }

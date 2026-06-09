@@ -2,6 +2,7 @@
 ob_start();
 session_start();
 require_once '../config/database.php';
+require_once '../config/helpers.php';
 
 $isLoggedIn = isset($_SESSION['user_id']);
 $userName   = $isLoggedIn ? $_SESSION['user_name'] : '';
@@ -35,7 +36,19 @@ $icons  = ['bi-person-arms-up','bi-activity','bi-trophy','bi-heart-pulse','bi-pe
 $colors = ['#27AE60','#2ECC71','#1E8449','#27AE60','#2ECC71','#1E8449','#27AE60','#2ECC71'];
 
 $pesan = '';
-if (isset($_SESSION['pesan'])) { $pesan = $_SESSION['pesan']; unset($_SESSION['pesan']); }
+// render_toast() di helpers.php menangani pesan biasa + auto-redirect
+
+// Deteksi flash_booking: booking kelas baru saja sukses
+$is_flash_booking  = false;
+$booking_toast_msg = '';
+if (!empty($_SESSION['flash_booking'])) {
+    $is_flash_booking  = true;
+    unset($_SESSION['flash_booking']);
+    // Ambil teks pesan sebelum render_toast() menghapusnya dari session
+    if (isset($_SESSION['pesan'])) {
+        [, $booking_toast_msg] = array_pad(explode('|', $_SESSION['pesan'], 2), 2, '');
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -114,15 +127,47 @@ if (isset($_SESSION['pesan'])) { $pesan = $_SESSION['pesan']; unset($_SESSION['p
   </div>
 </nav>
 
-<!-- Toast notifikasi -->
-<?php if($pesan): ?>
-  <?php [$type,$msg] = explode('|',$pesan,2); ?>
-  <div class="toast-hhfit toast-<?=$type?>" id="toastMsg">
-    <i class="bi bi-<?=$type==='success'?'check-circle-fill':'exclamation-circle-fill'?> me-1"></i>
-    <?=htmlspecialchars($msg)?>
-    <button class="toast-close" onclick="document.getElementById('toastMsg').remove()">✕</button>
+<!-- Toast notifikasi (otomatis hilang + auto-redirect jika ada) -->
+<?= render_toast() ?>
+
+<?php if ($is_flash_booking): ?>
+<!-- ════════════════════════════════════════════════════════════════
+     BOOKING TOAST: muncul setelah 800ms, tetap di halaman index
+     Member bisa baca notifikasi, lalu klik tombol Keranjang sendiri
+════════════════════════════════════════════════════════════════ -->
+<div id="bookingToast" style="display:none;"
+     class="toast-hhfit toast-success booking-toast-special">
+  <div style="display:flex;align-items:flex-start;gap:.65rem;width:100%;">
+    <i class="bi bi-calendar-check-fill" style="font-size:1.3rem;flex-shrink:0;margin-top:1px;"></i>
+    <div style="flex:1;">
+      <div style="font-weight:700;margin-bottom:3px;">Booking Berhasil! 🎉</div>
+      <div style="font-size:.8rem;opacity:.85;"><?= htmlspecialchars($booking_toast_msg, ENT_QUOTES) ?></div>
+      <a href="keranjang.php"
+         style="display:inline-flex;align-items:center;gap:.35rem;margin-top:.55rem;
+                background:rgba(39,174,96,.2);border:1px solid rgba(39,174,96,.4);
+                color:inherit;border-radius:7px;padding:.3rem .75rem;font-size:.78rem;font-weight:700;
+                text-decoration:none;transition:.15s;"
+         onmouseover="this.style.background='rgba(39,174,96,.35)'"
+         onmouseout="this.style.background='rgba(39,174,96,.2)'">
+        <i class="bi bi-cart-fill"></i>Buka Keranjang &rsaquo;
+      </a>
+    </div>
+    <button class="toast-close" onclick="document.getElementById('bookingToast').remove()">&#x2715;</button>
   </div>
-  <script>setTimeout(()=>{const t=document.getElementById('toastMsg');if(t)t.remove();},5000);</script>
+  <!-- Progress bar countdown -->
+  <div class="toast-progress" style="animation:toastProgress 8000ms linear forwards;"></div>
+</div>
+<script>
+  // Muncul setelah 800ms agar member sempat melihat halaman home dulu
+  setTimeout(function() {
+    var t = document.getElementById('bookingToast');
+    if (t) {
+      t.style.display = 'flex';
+      // Auto-dismiss setelah 8 detik (lebih lama karena ada tombol keranjang)
+      setTimeout(function() { t.remove(); }, 8000);
+    }
+  }, 800);
+</script>
 <?php endif; ?>
 
 <!-- ===================== HERO ===================== -->
@@ -366,7 +411,24 @@ if (isset($_SESSION['pesan'])) { $pesan = $_SESSION['pesan']; unset($_SESSION['p
     </div>
     <p class="footer-copy">© <?=date('Y')?> HH-FIT Fitness Center. All rights reserved.</p>
     <div class="d-flex gap-3">
-      <a href="../auth/admin/login.php" style="color:rgba(255,255,255,0.4);font-size:.78rem;text-decoration:none;">Admin Panel</a>
+      <?php
+        /**
+         * KEAMANAN FOOTER:
+         * Link Admin Panel HANYA muncul jika session admin_id ada (login sebagai Admin).
+         * Member (user_id) dan Guest tidak pernah melihat link ini.
+         * Kondisi: isset(admin_id) = TRUE  → tampilkan
+         *          isset(user_id) = TRUE   → sembunyikan (member)
+         *          tidak ada session        → sembunyikan (guest)
+         */
+        $is_admin_session = isset($_SESSION['admin_id']) && !isset($_SESSION['user_id']);
+      ?>
+      <?php if ($is_admin_session): ?>
+        <a href="../admin/index.php"
+           style="color:rgba(255,255,255,0.4);font-size:.78rem;text-decoration:none;"
+           title="Admin Panel">
+          <i class="bi bi-shield-lock" style="margin-right:3px;"></i>Admin Panel
+        </a>
+      <?php endif; /* Tidak ada else — member & guest tidak melihat apapun */ ?>
     </div>
   </div>
 </footer>

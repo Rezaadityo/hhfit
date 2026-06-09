@@ -1,0 +1,14 @@
+=== PANDUAN UPLOAD FOTO QRIS ===
+
+Letakkan file foto QRIS kamu di folder ini dengan nama:
+  ➜  qris-hhfit.jpg   (atau .png)
+
+Path lengkap: assets/uploads/qris/qris-hhfit.jpg
+
+Tips:
+- Gunakan foto QRIS yang jelas dan tidak buram
+- Ukuran file disarankan < 500 KB
+- Format yang didukung: JPG, PNG
+
+Jika file belum ada, halaman pembayaran akan menampilkan
+placeholder dengan instruksi ini.

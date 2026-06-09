@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_kelas'])) {
     } else {
         // Cek kuota
         $kq = $koneksi->prepare("
-            SELECT k.kuota, COUNT(CASE WHEN b.status='booked' THEN 1 END) AS booked
+            SELECT k.kuota, k.nama_kelas, k.harga, k.jadwal, COUNT(CASE WHEN b.status='booked' THEN 1 END) AS booked
             FROM kelas k
             LEFT JOIN booking b ON b.id_kelas = k.id_kelas
             WHERE k.id_kelas = ?
@@ -72,10 +72,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['id_kelas'])) {
                 ");
                 $ins->bind_param("ii", $id_member, $id_kelas);
                 $ins->execute();
+                $id_booking_baru = (int)$koneksi->insert_id;
                 $koneksi->commit();
-                $_SESSION['pesan'] = "success|Booking berhasil! Selesaikan pembayaran dalam 2 jam. 💪";
+
+                // ── PERUBAHAN ALUR: Masukkan ke keranjang booking, bukan langsung ke pembayaran ──
+                if (!isset($_SESSION['cart_booking'])) $_SESSION['cart_booking'] = [];
+                $_SESSION['cart_booking'][$id_booking_baru] = [
+                    'id_booking' => $id_booking_baru,
+                    'id_kelas'   => $id_kelas,
+                    'nama_kelas' => $kdata['nama_kelas'] ?? '',
+                    'harga'      => (float)($kdata['harga'] ?? 0),
+                    'jadwal'     => $kdata['jadwal'] ?? '',
+                ];
+
+                // ── Flash Message: tersimpan di session, dibaca index.php ──
+                // Tidak memakai pesan_redirect — index.php yang mengurus setTimeout sendiri
+                $_SESSION['pesan']            = "success|📅 Booking kelas <strong>{$kdata['nama_kelas']}</strong> berhasil masuk keranjang! Buka Keranjang untuk menyelesaikan pembayaran.";
+                $_SESSION['flash_booking']    = true;   // flag khusus: trigger auto-toast di index.php
                 ob_end_clean();
-                header("Location: riwayat-pembayaran.php");
+                header("Location: index.php");
                 exit;
             } catch (Exception $e) {
                 $koneksi->rollback();
@@ -224,7 +239,7 @@ $colors = ['#4CAF50','#FF6B35','#FFD700','#E91E63','#9C27B0','#2196F3','#00BCD4'
         <p class="text-muted-light" style="font-size:.85rem;margin:.5rem 0;">Jadwal: <span id="kJadwal" class="text-gold"></span></p>
         <p class="text-muted-light" style="font-size:.85rem;">Harga: <strong style="color:var(--gold);">Rp <span id="kHarga"></span></strong></p>
         <div class="alert-hhfit-danger p-2 mt-3" style="font-size:.78rem;border-radius:8px;">
-          ⚠ Selesaikan pembayaran dalam <strong>2 jam</strong> setelah booking agar tidak dibatalkan otomatis.
+          🛒 Kelas akan masuk ke <strong>Keranjang Belanja</strong>. Selesaikan pembayaran dari menu Keranjang dalam <strong>2 jam</strong> agar tidak dibatalkan otomatis.
         </div>
       </div>
       <div class="modal-footer border-0 justify-content-center gap-2">
